@@ -1,0 +1,46 @@
+/* Hidden Jarvis terminal styles. Every class is prefixed jv- so nothing here can touch the portfolio. */
+.jv-terminal {
+  position: fixed; inset: 0; background: rgba(5,6,8,0.96);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  z-index: 9999; font-family: 'Courier New', monospace; color: #e6e6e6;
+}
+.jv-terminal.jv-light { color: #111; }
+.jv-terminal button { font-family: inherit; }
+.jv-terminal.jv-hidden { display: none; }
+.jv-terminal pre { color: #6cf26c; font-size: 14px; max-width: 600px; white-space: pre-wrap; }
+.jv-mic-btn {
+  width: 72px; height: 72px; border-radius: 50%; border: 2px solid #6cf26c;
+  background: transparent; color: #6cf26c; font-size: 28px; cursor: pointer; margin-top: 16px;
+}
+.jv-mic-btn.jv-listening { background: #6cf26c; color: #05060a; animation: pulse 1s infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(108,242,108,0.5); } 100% { box-shadow: 0 0 0 20px rgba(108,242,108,0); } }
+
+/* ---- terminal panels (dashboard, logs, charts, ...) ---- */
+.jv-terminal { overflow-y: auto; justify-content: flex-start; padding: 24px 12px; }
+.jv-terminal.jv-light { background: rgba(245,246,248,0.98); }
+.jv-terminal.jv-light pre, .jv-terminal.jv-light .jv-panel-title, .jv-terminal.jv-light .jv-card-value { color: #14532d; }
+.jv-terminal.jv-light .jv-panel, .jv-terminal.jv-light .jv-card { background: #fff; border-color: #c9ced6; color: #111; }
+.jv-terminal.jv-light .jv-grid td, .jv-terminal.jv-light .jv-grid th { border-color: #dde1e7; color: #111; }
+.jv-panel { width: min(760px, 96vw); margin-top: 14px; background: #0e1117; border: 1px solid #1f2a1f; border-radius: 10px; padding: 14px; color: #cfe8cf; }
+.jv-panel-block { margin-top: 12px; }
+.jv-panel-title { color: #6cf26c; font-size: 13px; margin-bottom: 6px; }
+.jv-panel-title.jv-big { font-size: 16px; margin-bottom: 10px; }
+.jv-panel-note { font-size: 12px; opacity: .7; margin: 8px 0; }
+.jv-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.jv-card { background: #121820; border: 1px solid #243024; border-radius: 8px; padding: 10px; }
+.jv-card-label { font-size: 11px; opacity: .7; } .jv-card-sub { font-size: 11px; opacity: .6; }
+.jv-card-value { font-size: 22px; color: #6cf26c; margin: 4px 0; } .jv-card-value.jv-off { color: #888; }
+.jv-bar { fill: #6cf26c; } .jv-bar-val { fill: #cfe8cf; font-size: 11px; } .jv-bar-lbl { fill: #9bb59b; font-size: 11px; } .jv-axis { stroke: #35503a; }
+.jv-line { stroke-width: 2; } .jv-line.jv-cpu { stroke: #6cf26c; } .jv-line.jv-ram { stroke: #f2b84a; }
+.jv-grid { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+.jv-grid th, .jv-grid td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #1f2a1f; }
+.jv-row-bad td { color: #ff7b7b; }
+.jv-scroll { max-height: 55vh; overflow: auto; }
+.jv-gauge { display: grid; grid-template-columns: 50px 1fr 50px; gap: 8px; align-items: center; margin: 6px 0; font-size: 12px; }
+.jv-gauge-track { height: 10px; background: #1b2a1d; border-radius: 6px; overflow: hidden; }
+.jv-gauge-fill { height: 100%; background: #6cf26c; } .jv-gauge-fill.jv-hot { background: #ff6b6b; }
+.jv-viewer { max-height: 60vh; overflow: auto; color: #cfe8cf; font-size: 12px; white-space: pre-wrap; max-width: none; }
+.jv-timeline { list-style: none; padding: 0; margin: 0; } .jv-timeline li { display: grid; grid-template-columns: 110px 1fr; gap: 2px 10px; padding: 6px 0; border-bottom: 1px solid #1f2a1f; font-size: 12px; }
+.jv-t-time { opacity: .7; } .jv-t-sub { grid-column: 2; opacity: .6; font-size: 11px; }
+.jv-tree { list-style: none; margin: 0; font-size: 13px; } .jv-tree li { margin: 4px 0; }
+.jv-pill { margin-left: 8px; font-size: 11px; padding: 1px 8px; border-radius: 10px; } .jv-pill.jv-good { background: #163a1d; color: #6cf26c; } .jv-pill.jv-bad { background: #3a1616; color: #ff7b7b; }
