@@ -19,6 +19,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import Panels from './Panels';
+import { isMobileBrowser, pickMimeType, rmsLevel, SilenceDetector } from './audioCapture';
+import type { Verdict } from './audioCapture';
 import './jarvis.css';
 
 // The secret phrase comes from a Vercel setting (NEXT_PUBLIC_JARVIS_PHRASE) so it is never written in the code.
@@ -37,6 +39,7 @@ export default function HiddenTerminal() {
   const typedBuffer = useRef('');
   const tapTimes = useRef<number[]>([]);
   const audioChunksRef = useRef<Blob[]>([]);
+  const stopRef = useRef<(() => void) | null>(null);      // set while an audio-only recording is running
 
   useEffect(() => {
     function onKeydown(e: KeyboardEvent) {
@@ -72,26 +75,129 @@ export default function HiddenTerminal() {
     fetch('/api/log', { method: 'POST', body: JSON.stringify({ event: 'panel_open' }) }).catch(() => {});
   }
 
-  async function startListening() {
+  // Phones (and any browser without speech-to-text) record ONLY the audio and the server transcribes it. A phone lets just one
+  // thing hold the microphone, so running the browser's speech-to-text next to the recorder failed instantly there
+  // (the mic flashed green for half a second, then nothing).
+  async function recordAudioOnly() {
     setListening(true);
     setTranscript('');
-    setReply('');
-
-    const SpeechRecognitionCtor =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognitionCtor) {
-      setReply('Speech recognition is not supported in this browser.');
-      setListening(false);
-      return;
-    }
-
-    // Start recording raw audio in parallel with transcription — this is
-    // the piece that lets the server run a real voiceprint check.
+    setReply('Listening… speak, then pause. Tap the mic again to stop.');
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      setReply('Microphone access denied — voice verification needs it.');
+      setReply('Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.');
+      setListening(false);
+      return;
+    }
+    const mimeType = pickMimeType((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(t));
+    let recorder: MediaRecorder;
+    try {
+      recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    } catch {
+      stream.getTracks().forEach((t) => t.stop());
+      setReply('This browser cannot record audio.');
+      setListening(false);
+      return;
+    }
+    const chunks: Blob[] = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+
+    const detector = new SilenceDetector({}, performance.now());
+    let timer: ReturnType<typeof setInterval> | null = null;
+    let audioCtx: AudioContext | null = null;
+    let finished = false;
+
+    const finish = (send: boolean) => {
+      if (finished) return;
+      finished = true;
+      stopRef.current = null;
+      if (timer) clearInterval(timer);
+      try {
+        audioCtx?.close();
+      } catch {
+        /* ignore */
+      }
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setListening(false);
+        if (!send) {
+          setReply("I didn't hear anything. Tap the mic and start speaking right away.");
+          return;
+        }
+        const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' });
+        if (blob.size < 1500) {
+          setReply('That was too short. Tap the mic and say the whole command.');
+          return;
+        }
+        setTranscript('🎤 voice command');
+        await sendCommand('', await blobToBase64(blob));
+      };
+      if (recorder.state !== 'inactive') {
+        recorder.stop();
+      } else {
+        stream.getTracks().forEach((t) => t.stop());
+        setListening(false);
+      }
+    };
+    stopRef.current = () => finish(true);           // tapping the mic again = "I am done, send it"
+
+    // A level meter decides when you have finished speaking. Without one, the time limit stops the recording.
+    const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+    let analyser: AnalyserNode | null = null;
+    if (AudioCtx) {
+      try {
+        audioCtx = new AudioCtx() as AudioContext;
+        const source = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+      } catch {
+        analyser = null;
+      }
+    }
+    const buffer = new Float32Array(1024);
+    recorder.start();
+    timer = setInterval(() => {
+      let verdict: Verdict;
+      if (analyser) {
+        analyser.getFloatTimeDomainData(buffer);
+        verdict = detector.update(rmsLevel(buffer), performance.now());
+      } else {
+        verdict = detector.update(1, performance.now());
+      }
+      if (verdict === 'stop') finish(true);
+      else if (verdict === 'nothing') finish(false);
+    }, 100);
+  }
+
+  async function startListening() {
+    if (stopRef.current) {          // a second tap stops a recording that is in progress
+      stopRef.current();
+      return;
+    }
+    if (listening) return;
+
+    const SpeechRecognitionCtor =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognitionCtor || isMobileBrowser(navigator.userAgent, navigator.maxTouchPoints, navigator.platform)) {
+      await recordAudioOnly();
+      return;
+    }
+
+    setListening(true);
+    setTranscript('');
+    setReply('');
+
+    // Desktop: record raw audio in parallel with the browser's transcription — this is the piece that lets the server
+    // run a real voiceprint check against the exact words you said.
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setReply('Microphone access was blocked. Allow the microphone for this site in your browser settings, then try again.');
       setListening(false);
       return;
     }
@@ -110,18 +216,28 @@ export default function HiddenTerminal() {
       recorder.stop();
       stream.getTracks().forEach((t) => t.stop());
       recorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const audioBlob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         const audioBase64 = await blobToBase64(audioBlob);
         await sendCommand(text, audioBase64);
       };
     };
-    recognizer.onerror = () => {
+    recognizer.onerror = (event: any) => {
       setListening(false);
-      recorder.stop();
+      if (recorder.state !== 'inactive') recorder.stop();
       stream.getTracks().forEach((t) => t.stop());
+      const code = event && event.error;
+      if (code === 'audio-capture' || code === 'aborted' || code === 'service-not-allowed') {
+        void recordAudioOnly();       // the microphone cannot be shared here: record only, the server transcribes
+        return;
+      }
+      setReply(
+        code === 'no-speech' ? "I didn't hear anything. Tap the mic and try again."
+        : code === 'not-allowed' ? 'Microphone access was blocked. Allow the microphone for this site in your browser settings.'
+        : `Speech recognition failed (${code || 'unknown'}). Tap the mic and try again.`
+      );
     };
     recognizer.onend = () => {
-      setListening(false);
+      if (!stopRef.current) setListening(false);
       // If nothing was heard, release the microphone (otherwise the browser keeps showing it as "in use").
       if (recorder.state !== 'inactive') recorder.stop();
       stream.getTracks().forEach((t) => t.stop());

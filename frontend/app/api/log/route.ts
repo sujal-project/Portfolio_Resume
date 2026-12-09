@@ -100,7 +100,8 @@ export async function POST(req: NextRequest) {
 
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   const audio = typeof body.audio_base64 === 'string' ? body.audio_base64 : '';
-  if (!text || text.length > MAX_TEXT_CHARS || audio.length > MAX_AUDIO_CHARS) {
+  // Text from the browser's speech-to-text, OR a recording alone (phones: the server transcribes it itself).
+  if ((!text && audio.length < 2000) || text.length > MAX_TEXT_CHARS || audio.length > MAX_AUDIO_CHARS) {
     return NextResponse.json({ reply: 'Bad request.' }, { status: 400 });
   }
 
