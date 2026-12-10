@@ -265,6 +265,8 @@ export default function HiddenTerminal() {
         body: JSON.stringify({ event: 'command', text, audio_base64: audioBase64 })
       });
       const data = await res.json();
+      // A recording-only command (phones): the server says what it understood, so you see your words like on the laptop.
+      if (typeof data.heard === 'string' && data.heard) setTranscript(data.heard);
       setReply(data.reply || 'No response from server.');
       const ui = data.ui;
       if (ui) {
