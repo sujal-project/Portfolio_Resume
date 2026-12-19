@@ -22,37 +22,14 @@ export default function ProjectList({ projects }: { projects: Project[] }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="font-semibold text-ink">{lang === "ja" ? p.title_ja : p.title}</h3>
                   {p.repo_url && (
-                    <div className="flex flex-wrap items-center gap-4">
-                      {p.demo_url && (
-                        <a
-                          href={p.demo_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm font-semibold text-accent hover:underline"
-                        >
-                          Live Demo ↗️
-                        </a>
-                     )}
-
-                     {p.repo_url && (
-                       <a
-                         href={p.repo_url}
-                         target="_blank"
-                         rel="noopener noreferrer"
-                         className="text-sm font-medium text-accent hover:underline"
-                       >
-                         {t("projects_view_repo")} ↗️
-                       </a>
-                     )}
-                  </div>
-                    // <a
-                    //   href={p.repo_url}
-                    //   target="_blank"
-                    //   rel="noreferrer"
-                    //   className="text-sm font-medium text-accent hover:underline"
-                    // >
-                    //   {t("projects_view_repo")}
-                    // </a>
+                    <a
+                      href={p.repo_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm font-medium text-accent hover:underline"
+                    >
+                      {t("projects_view_repo")}
+                    </a>
                   )}
                 </div>
 
