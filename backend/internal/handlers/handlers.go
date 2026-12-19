@@ -59,6 +59,42 @@ func (a *API) Contact(c *gin.Context) {
 
 var projects = []models.Project{
 
+	{
+    ID:      "jarvis",
+    Title:   "Jarvis — Voice-Controlled Personal AI Assistant",
+    TitleJa: "Jarvis AI — 音声制御パーソナルAIアシスタント",
+
+    Period: "2026 – Present",
+
+    Summary: "Engineered a self-hosted, voice-controlled AI personal assistant combining speech recognition, speaker verification, LLM-powered intelligence and multi-device automation. Designed to understand natural-language commands, authenticate users and execute tasks across laptops, Android devices and connected services.",
+
+    SummaryJa: "音声認識、話者認証、LLMによる知的処理、マルチデバイス自動化を組み合わせたセルフホスト型AIアシスタント。",
+
+    Stack: []string{"Python","PyTorch","Flask","Flask-SocketIO","Go","Gin","Groq API","GPT-OSS","SpeechBrain","ECAPA-TDNN","Faster-Whisper","Kokoro-82M","ChromaDB","PostgreSQL","React Native","Kotlin","Next.js","TypeScript","AWS","Docker",},
+
+    RepoURL: "https://github.com/sujal-project/Jarvis-project",
+
+    Highlights: []string{
+        "Engineered a hybrid AI command-processing engine supporting 317 voice-command intents, combining low-latency rule-based routing with Groq-powered LLM classification and multi-request execution.",
+
+        "Implemented AI-powered voice authentication using SpeechBrain ECAPA-TDNN and PyTorch, integrating Faster-Whisper transcript verification, encrypted voiceprints and spoken challenge-response authentication.",
+
+        "Designed a distributed multi-device architecture connecting Python-based laptop agents, Android applications and a Flask-based AI brain server through real-time Socket.IO communication.",
+
+        "Integrated multilingual speech recognition and generation using Faster-Whisper and Kokoro-82M, enabling English and Japanese voice interactions alongside ChromaDB-based long-term memory.",
+
+        "Built an extensible AI automation ecosystem featuring reminders, email and calendar integrations, web search, document generation, device control and 186 automated tests.",
+    },
+
+    HighlightsJ: []string{
+        "低遅延のルールベースルーティングとGroq APIを利用したLLM分類を組み合わせ、317種類の音声コマンドに対応するAI処理エンジンを開発。",
+        "SpeechBrain ECAPA-TDNNとPyTorchによる音声認証を実装し、Faster-Whisperによる音声認識チェックを統合。",
+        "Python製ノートPCエージェント、Androidアプリ、FlaskベースのAIサーバーをSocket.IOで接続する分散型アーキテクチャを設計。",
+        "Faster-WhisperとKokoro-82Mを統合し、英語・日本語の音声対話とChromaDBによる長期メモリを構築。",
+        "リマインダー、メール、カレンダー、Web検索、文書生成、デバイス操作などのAI自動化機能を開発。",
+    },
+},
+
 	// 	{
 	// 	ID:        "jarvis",
 	// 	Title:     "Jarvis — AI-Driven SaaS Hiring Platform",
