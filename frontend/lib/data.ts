@@ -40,6 +40,7 @@ export const fallbackProjects: Project[] = [
   stack: ["Python","PyTorch","Flask","Flask-SocketIO","Go","Gin","Groq API","GPT-OSS","SpeechBrain","ECAPA-TDNN","Faster-Whisper","Kokoro-82M","ChromaDB","PostgreSQL","React Native","Kotlin","Next.js","TypeScript","AWS","Docker"],
 
   repo_url: "https://github.com/sujal-project/Jarvis-project",
+  demo_url: "your_demo_url",
 
   highlights: [
     "Engineered a hybrid AI command-processing engine supporting 317 voice-command intents, combining low-latency rule-based routing with Groq-powered LLM classification and multi-request execution.",
