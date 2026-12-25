@@ -24,6 +24,40 @@ function cleanBase(u: string): string {
   return u.trim().replace(/\/+$/, '');
 }
 
+// Render's free plan puts the relay to sleep after ~15 idle minutes. While it wakes up (up to ~50 s) Render answers with an
+// HTML "waking up" page or drops the connection, neither of which is our relay's own JSON answer. We keep retrying for
+// up to TOTAL_BUDGET_MS (inside Vercel's 60 s limit) instead of giving up on the first try. Both can be changed by env vars.
+const RETRY_DELAY_MS = Number(process.env.RELAY_RETRY_DELAY_MS ?? 3000);
+const TOTAL_BUDGET_MS = Number(process.env.RELAY_TOTAL_BUDGET_MS ?? 52000);
+
+const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
+
+// True when the answer is NOT from our relay's own code (Render's wake-up / gateway page): a 502/503/504 that is not JSON.
+// A real JSON answer, even an error like 401 or "brain unreachable", is final and is never retried (no duplicate commands).
+function isWakingPage(res: any): boolean {
+  if (![502, 503, 504].includes(res?.status)) return false;
+  const type = String(res?.headers?.get?.('content-type') || '').toLowerCase();
+  return !type.includes('json');
+}
+
+// Calls the relay, retrying only while it is asleep / starting. Returns null if it never came up in time.
+async function callRelay(url: string, init: RequestInit): Promise<Response | null> {
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
+  for (;;) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return null;
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(remaining) });
+      if (!isWakingPage(res)) return res;
+    } catch (err) {
+      if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) throw err;
+      // any other error = could not connect (service asleep or starting): wait a moment and try again
+    }
+    if (deadline - Date.now() <= RETRY_DELAY_MS) return null;
+    await sleep(RETRY_DELAY_MS);
+  }
+}
+
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 10; // per IP, per minute
 const MAX_TEXT_CHARS = 500;
@@ -81,7 +115,7 @@ export async function POST(req: NextRequest) {
     const url = process.env.RENDER_PROXY_URL;
     const sec = process.env.GATEWAY_SHARED_SECRET;
     if (url && sec) {
-      // We WAIT for this (max 8 s). On Vercel a function can be frozen the moment it replies, which would silently
+      // We WAIT for this (max 30 s, long enough for a sleeping Render service to wake up). On Vercel a function can be frozen the moment it replies, which would silently
       // drop an un-awaited request. It also wakes the sleeping Render service while you start speaking.
       // The browser does not wait for this reply, so a slow or failed ping costs nothing.
       try {
@@ -89,7 +123,7 @@ export async function POST(req: NextRequest) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Gateway-Secret': sec },
           body: JSON.stringify({ geo, client_ip_hash: hashIp(ip) }),
-          signal: AbortSignal.timeout(8000)
+          signal: AbortSignal.timeout(30000)
         });
       } catch {
         /* ignore */
@@ -116,7 +150,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const upstream = await fetch(`${cleanBase(renderUrl)}/relay`, {
+    const upstream = await callRelay(`${cleanBase(renderUrl)}/relay`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -129,11 +163,17 @@ export async function POST(req: NextRequest) {
         source: 'web-portal',
         geo,
         client_ip_hash: hashIp(ip)
-      }),
-      // Answer with our own clean message before Vercel's 60 s limit would cut us off with an HTML error page.
-      signal: AbortSignal.timeout(55000)
+      })
     });
-    const data = await upstream.json();
+    if (!upstream) {
+      return NextResponse.json({ reply: 'Jarvis is waking up. Please try again in a minute.' }, { status: 503 });
+    }
+    let data: any;
+    try {
+      data = await upstream.json();
+    } catch {
+      return NextResponse.json({ reply: 'Upstream relay unreachable.' }, { status: 502 });
+    }
     return NextResponse.json(data, { status: upstream.status });
   } catch (err) {
     if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
